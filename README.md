@@ -1,34 +1,57 @@
-# SAMOT: State-Aware Step Modulation and Optimal Transport Matching for Audio-Visual Instance Segmentation
+# SAMOT
 
-![ACM MM 2026](https://img.shields.io/badge/Conference-ACM%20MM%202026-00629B.svg)
-![Code](https://img.shields.io/badge/Code-Coming%20Soon-orange.svg)
+**State-Aware Step Modulation and Optimal Transport Matching for Audio-Visual Instance Segmentation**  
+ACM Multimedia 2026
 
-> **Status:** The official implementation is being prepared and will be released here.
+SAMOT identifies, segments, and tracks sounding objects in video. It uses audio and visual cues to adapt the temporal state update and optimal transport to align object and audio features.
 
-## 📢 News
+[Paper](https://arxiv.org/abs/2608.08147) · [Project repository](https://github.com/happylife-pk/SAMOT)
 
-- **[2026-07-13]** SAMOT has been accepted by **ACM Multimedia 2026**! 🎉
-- **[Coming Soon]** Training code, inference scripts, pre-trained models, and detailed documentation will be released here.
+## Installation
 
-## 📖 Abstract
+Use Linux x86-64 with an NVIDIA GPU, the CUDA 12.1 toolkit (including `nvcc`), a C++ compiler and FFmpeg. Both `ffmpeg` and `ffprobe` must be on your path. From the repository root, create the environment and build the native operators.
 
-Audio-Visual Instance Segmentation (AVIS) aims to simultaneously classify, segment, and track sounding objects within video sequences. Unlike Audio-Visual Semantic Segmentation (AVS), AVIS involves instance-level modeling across longer video sequences, introducing two key challenges: (1) complex modality-state changes disrupt long-range modeling, and (2) substantial structural and distributional discrepancies between modalities hinder precise instance-level association. Existing methods rely on fixed-step Transformers and recursive Mamba models, lacking adaptability to modality-state changes. In addition, methods performing implicit matching ignore the inherent distributional inconsistencies. To address these issues, we propose **SAMOT**, a framework with **Adaptive Dynamic Step Modulation (ADSM)** and **Optimal Transport-based Matching Modulation (OT-MM)**. ADSM adapts Mamba step sizes from temporal variation, cross-modal discrepancy, and historical context, while OT-MM explicitly establishes instance-level cross-modal correspondence through entropy-regularized optimal transport and an MMD regularizer. SAMOT achieves state-of-the-art performance on benchmark AVIS datasets.
+```bash
+conda create -n samot python=3.8 -y
+conda activate samot
+bash install.sh
+```
 
-## 🏗️ Framework
+## Run on a video
 
-The framework visualization will be released with the camera-ready materials and code.
+Download [SAMOT with model weights](https://github.com/happylife-pk/SAMOT/releases/latest/download/SAMOT.zip) and unzip it. If you cloned the source instead, download the [ResNet-50 weights](https://github.com/happylife-pk/SAMOT/releases/latest/download/samot_r50.pth) into `checkpoints/samot_r50.pth`.
 
-## 🛠️ Usage
+```bash
+python predict.py --video input.mp4 --output tracks.json
+```
 
-We are organizing the codebase and documentation.
+SAMOT samples one frame per second and extracts a 128-dimensional VGGish embedding from the aligned audio. The first run downloads the audio encoder to the PyTorch cache. With an offline copy, pass `--audio-weights /path/to/vggish-10086976.pth`. To use precomputed embeddings, pass `--audio-features features.npy` with one row per sampled frame. A clip with no audio stream uses a silent waveform.
 
-- [ ] Release inference code
-- [ ] Release training scripts
-- [ ] Release pre-trained models
-- [ ] Release dataset preparation instructions
+The JSON contains timestamps in seconds, the AVIS category names, and one entry per predicted track. Each track has a class ID, a confidence score and one COCO run-length encoded mask per timestamp. A missing mask is represented by `null`. To recover a binary mask, pass the non-null segmentation to `pycocotools.mask.decode`.
 
-**The full implementation will be available soon.**
+## AVISeg
 
-## ✏️ Citation
+Obtain the images, annotations and aligned audio features from the [AVIS dataset instructions](https://github.com/ruohaoguo/avis#datasets). Place `train.json`, `val.json` and `test.json` at the dataset root. Each split contains `JPEGImages/<video>/` and `FEATAudios/<video>.npy`. To generate predictions and compute the official metrics on a complete split, run
 
-Citation details will be added after the camera-ready version is finalized.
+```bash
+python evaluate.py --datasets /path/to/AVISeg --split val --output output/val
+python evaluate.py --datasets /path/to/AVISeg --split test --output output/test
+```
+
+## Training
+
+Start a new training run with the [public R50 COCO initialization from AVIS](https://github.com/ruohaoguo/avis#pretrained-backbones). The default optimizer schedule is in `configs/train_r50.yaml`. Use `--resume` with the same output directory to continue a run.
+
+```bash
+python train.py --datasets /path/to/AVISeg --init /path/to/R50_COCO.pth --output output/train
+```
+
+## Acknowledgments
+
+SAMOT builds on AVIS, Detectron2, Mask2Former, VITA and Mamba. See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license information.
+
+SAMOT is released under the [MIT License](LICENSE).
+
+## Citation
+
+See the [BibTeX entry](CITATION.bib).
