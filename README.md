@@ -3,9 +3,15 @@
 **State-Aware Step Modulation and Optimal Transport Matching for Audio-Visual Instance Segmentation**  
 ACM Multimedia 2026
 
-SAMOT segments and tracks sounding objects in video.
+[![Read the paper on arXiv](assets/paper.svg)](https://arxiv.org/abs/2608.08147) [![Download the ResNet-50 weights](assets/weights.svg)](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/samot_r50.pth) [![Download the code and weights together](assets/bundle.svg)](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/SAMOT.zip)
 
-[Model weights](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/samot_r50.pth) · [Code and weights together](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/SAMOT.zip) · [Run your own video](#run-your-own-video) · [Reproduce the metrics](#aviseg-evaluation) · [Paper](https://arxiv.org/abs/2608.08147)
+[Installation](#installation) · [Run your own video](#run-your-own-video) · [Reproduce the metrics](#aviseg-evaluation) · [Model overview](#model-overview)
+
+SAMOT uses audio to segment and track the objects making sound in a video. In the upper-left example below, the speaker changes while both people remain in view.
+
+[![Examples of AVISM and SAMOT tracking speakers, an airplane, and musicians across video frames](assets/qualitative.png)](assets/qualitative.png)
+
+*Figure 3 from the paper. GT identifies the active sound sources in each frame. The rows labeled “Ours” show SAMOT’s predictions.* [View in paper](https://arxiv.org/html/2608.08147v1#S3.F3)
 
 ## Installation
 
@@ -79,6 +85,12 @@ Each run writes its predictions to `results/model_final/results.json` under the 
 ```bash
 python -c "import json; m=json.load(open('output/test/metrics.json')); print('FSLA %.2f  HOTA %.2f  mAP %.2f' % (m['FA'], m['HOTA'], m['AP_all']))"
 ```
+
+## Model overview
+
+[![SAMOT architecture showing how audio and video pass through ADSM, OT-MM and the temporal tracker to produce instance masks](assets/architecture.png)](assets/architecture.png)
+
+*Figure 2 from the paper. ADSM adjusts the Mamba step size as audio and visual features change. OT-MM matches audio and visual queries, and the tracker links instances across frames.* [View in paper](https://arxiv.org/html/2608.08147v1#S2.F2)
 
 ## Training
 
