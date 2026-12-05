@@ -1,7 +1,7 @@
-"""Isolated CPU prototype. No model patch, optimizer, training, or data loading.
+"""Estimate track quality and refine the confidence of selected predictions.
 
-Only the final exported confidence may change. Mask/class/topk/filter decisions
-remain the parent's. Training targets use the EXISTING first native matcher.
+During training, the first native matcher supplies the assignments used
+to compute the quality targets.
 """
 import torch
 from torch import nn

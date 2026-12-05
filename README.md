@@ -3,66 +3,94 @@
 **State-Aware Step Modulation and Optimal Transport Matching for Audio-Visual Instance Segmentation**  
 ACM Multimedia 2026
 
-SAMOT identifies, segments, and tracks sounding objects in video. It uses audio and visual cues to adapt the temporal state update and optimal transport to align object and audio features.
+SAMOT segments and tracks sounding objects in video.
 
-[Paper](https://arxiv.org/abs/2608.08147) · [Project repository](https://github.com/happylife-pk/SAMOT)
+[Model weights](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/samot_r50.pth) · [Code and weights together](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/SAMOT.zip) · [Run your own video](#run-your-own-video) · [Reproduce the metrics](#aviseg-evaluation) · [Paper](https://arxiv.org/abs/2608.08147)
 
-## Quick start
+## Installation
 
-Use Linux x86-64 with an NVIDIA GPU, the CUDA 12.1 toolkit (including `nvcc`), a C++ compiler and FFmpeg. Both `ffmpeg` and `ffprobe` must be on your path. Download the [release with weights](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.0/SAMOT.zip), install the dependencies, then run on your video.
+Use Linux x86-64 with an NVIDIA GPU, the CUDA 12.1 toolkit (including `nvcc`), a C++ compiler, Conda, and FFmpeg with `ffprobe`. The commands below were tested with Python 3.8 on an RTX 4090.
+
+Download the bundle to get the code and `checkpoints/samot_r50.pth` together.
 
 ```bash
-curl -fL --retry 3 -o SAMOT.zip https://github.com/happylife-pk/SAMOT/releases/download/v1.0.0/SAMOT.zip
+curl -fL --retry 3 -o SAMOT.zip https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/SAMOT.zip
 unzip -q SAMOT.zip
 cd SAMOT
+```
+
+If you prefer Git, use the following commands to get the same release.
+
+```bash
+git clone --branch v1.0.1 --depth 1 https://github.com/happylife-pk/SAMOT.git
+cd SAMOT
+mkdir -p checkpoints
+curl -fL --retry 3 -o checkpoints/samot_r50.pth https://github.com/happylife-pk/SAMOT/releases/download/v1.0.1/samot_r50.pth
+```
+
+After either download, install from the repository root.
+
+```bash
 conda create -n samot python=3.8 -y
 conda activate samot
 bash install.sh
+```
+
+## Run your own video
+
+Pass a local video file and a new output filename. The command uses the bundled model and works without AVISeg data or annotations.
+
+```bash
 python predict.py --video /path/to/input.mp4 --output tracks.json
 ```
 
-### Use a source checkout
+SAMOT samples one frame per second and extracts an aligned VGGish audio embedding. The first run downloads the audio encoder to the PyTorch cache. For offline use, download the [VGGish weights](https://github.com/harritaylor/torchvggish/releases/download/v0.1/vggish-10086976.pth) in advance and pass `--audio-weights /path/to/vggish-10086976.pth`. A video with no audio stream uses a silent waveform. To supply precomputed embeddings, pass `--audio-features features.npy` with one 128-dimensional row per sampled frame.
 
-From the root of a source checkout, download the [ResNet-50 weights](https://github.com/happylife-pk/SAMOT/releases/download/v1.0.0/samot_r50.pth) and use the same predictor.
+`tracks.json` contains the timestamps, category names and predicted tracks. Each track has a category ID, a confidence score and one COCO run-length encoded mask per timestamp. A missing mask is `null`. Use `pycocotools.mask.decode` on a non-null mask to recover its binary image.
 
-```bash
-mkdir -p checkpoints
-curl -fL --retry 3 -o checkpoints/samot_r50.pth https://github.com/happylife-pk/SAMOT/releases/download/v1.0.0/samot_r50.pth
-python predict.py --weights checkpoints/samot_r50.pth --video /path/to/input.mp4 --output tracks.json
+## AVISeg evaluation
+
+These results were measured with the released ResNet-50 checkpoint, the installation above and the official AVIS evaluator.
+
+| Split | Videos | FSLA | HOTA | mAP |
+|---|---:|---:|---:|---:|
+| Validation | 105 | 45.18 | 64.07 | 41.84 |
+| Test | 205 | 50.06 | 68.78 | 47.70 |
+
+Download the frames, annotations and aligned audio features from the [AVIS dataset instructions](https://github.com/ruohaoguo/avis#datasets). Pass the directory containing the JSON file for the split you want to evaluate. For the test split, its layout is
+
+```text
+AVISeg/
+├── test.json
+└── test/
+    ├── JPEGImages/<video>/<frame>.jpg
+    └── FEATAudios/<video>.npy
 ```
 
-SAMOT samples one frame per second and extracts a 128-dimensional VGGish embedding from the aligned audio. The first run downloads the audio encoder to the PyTorch cache. With an offline copy, pass `--audio-weights /path/to/vggish-10086976.pth`. To use precomputed embeddings, pass `--audio-features features.npy` with one row per sampled frame. A clip with no audio stream uses a silent waveform.
-
-The JSON contains timestamps in seconds, the AVIS category names, and one entry per predicted track. Each track has a class ID, a confidence score and one COCO run-length encoded mask per timestamp. A missing mask is represented by `null`. To recover a binary mask, pass the non-null segmentation to `pycocotools.mask.decode`.
-
-## AVISeg
-
-Obtain the images, annotations and aligned audio features from the [AVIS dataset instructions](https://github.com/ruohaoguo/avis#datasets). Place `train.json`, `val.json` and `test.json` at the dataset root. Each split contains `JPEGImages/<video>/` and `FEATAudios/<video>.npy`. To generate predictions and compute the official metrics on a complete split, run
+For validation, use `val.json`, `val/JPEGImages/` and `val/FEATAudios/` in the same layout. From the repository root, run either command with a fresh output directory.
 
 ```bash
-python evaluate.py --datasets /path/to/AVISeg --split val --output output/val
 python evaluate.py --datasets /path/to/AVISeg --split test --output output/test
+python evaluate.py --datasets /path/to/AVISeg --split val --output output/val
 ```
 
-Each command writes the AVIS predictions and a `metrics.json` file. To read FSLA, HOTA and mAP for the test split, run
+Each run writes its predictions to `results/model_final/results.json` under the output directory and the official scores to `metrics.json`. Print the three test scores with
 
 ```bash
-python -c "import json; m=json.load(open('output/test/metrics.json')); print('FSLA', m['FA'], 'HOTA', m['HOTA'], 'mAP', m['AP_all'])"
+python -c "import json; m=json.load(open('output/test/metrics.json')); print('FSLA %.2f  HOTA %.2f  mAP %.2f' % (m['FA'], m['HOTA'], m['AP_all']))"
 ```
 
 ## Training
 
-Start a new training run with the [public R50 COCO initialization from AVIS](https://github.com/ruohaoguo/avis#pretrained-backbones). The default optimizer schedule is in `configs/train_r50.yaml`. Use `--resume` with the same output directory to continue a run.
+To start a training run, prepare the training and validation splits and download the [ResNet-50 COCO initialization provided by AVIS](https://github.com/ruohaoguo/avis#pretrained-backbones). The optimizer schedule is in `configs/train_r50.yaml`. Use `--resume` with the same output directory to continue a run.
 
 ```bash
 python train.py --datasets /path/to/AVISeg --init /path/to/R50_COCO.pth --output output/train
 ```
 
-## Acknowledgments
+## Acknowledgments and license
 
-SAMOT builds on AVIS, Detectron2, Mask2Former, VITA and Mamba. See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license information.
-
-SAMOT is released under the [MIT License](LICENSE).
+SAMOT builds on AVIS, Detectron2, Mask2Former, VITA and Mamba. See the [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license information. SAMOT is released under the [MIT License](LICENSE).
 
 ## Citation
 

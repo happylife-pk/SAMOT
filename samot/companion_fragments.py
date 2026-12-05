@@ -1,9 +1,7 @@
-"""Fixed validation-selected mask-fragment rule for SAMOT prediction exports.
+"""Filter small mask fragments relative to the largest mask of the same class.
 
-No ground truth, class-specific exception, confidence-threshold change, or
-track-score ranking is used. Every class retains its largest positive mask in
-each frame. The fixed parameters were selected on validation before new test
-outputs were read; see fragment_fixed_selection_before_test.json.
+The two area thresholds were selected on the validation split. Each class
+retains its largest positive mask in every frame where it appears.
 """
 import collections
 import numpy as np

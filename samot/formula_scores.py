@@ -1,9 +1,7 @@
-"""Paper Eq. (2)/(3) state scores for an isolated SAMOT continuation.
+"""Compute the ADSM state scores in Eqs. (2) and (3).
 
-No parameters or persistent buffers are introduced. The leading dimension is
-chronological frames from one video; all remaining feature dimensions participate
-in the norms/cosine before any spatial pooling. Existing ADSM enhancements remain
-outside this helper.
+The leading dimension indexes frames of one video in time order. The norms
+and cosine similarities use all feature dimensions before spatial pooling.
 """
 from typing import NamedTuple, Optional
 
